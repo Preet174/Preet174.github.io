@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IronPulse Gym — Workflow Database & Member Manager</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tab-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #qr-print-area, #qr-print-area * { visibility: visible; }
+      #qr-print-area {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 360px;
+        border: 2px solid #0f172a;
+        padding: 32px;
+        border-radius: 16px;
+        background: white;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-lg tracking-tight">
+            IP
+          </div>
+          <div>
+            <h1 id="header-gym-name" class="text-base sm:text-lg font-bold text-slate-900 leading-tight">IronPulse Fitness</h1>
+            <p class="text-xs text-slate-500">Gym Workflow Database • 100–200 Member Edition</p>
+          </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex items-center gap-1 overflow-x-auto max-w-full py-1" aria-label="Main Navigation">
+          <button type="button" data-tab="dashboard" class="tab-btn active px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition whitespace-nowrap flex items-center gap-1.5">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            <span>Analytics</span>
+          </button>
+          <button type="button" data-tab="members" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition whitespace-nowrap flex items-center gap-1.5">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>Register &amp; Members</span>
+          </button>
+          <button type="button" data-tab="attendance" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition whitespace-nowrap flex items-center gap-1.5">
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+            <span>QR Attendance</span>
+          </button>
+          <button type="button" data-tab="reminders" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition whitespace-nowrap flex items-center gap-1.5">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            <span>WhatsApp Dues</span>
+            <span id="nav-due-badge" class="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 text-rose-700">0</span>
+          </button>
+          <button type="button" data-tab="settings" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition whitespace-nowrap flex items-center gap-1.5">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+            <span>Data &amp; Settings</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- TAB 1: DASHBOARD & ANALYTICS -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Members</span>
+            <span class="p-2 rounded-lg bg-emerald-50 text-emerald-600"><i data-lucide="users" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpi-active" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">0</p>
+          <p id="kpi-active-sub" class="text-xs text-slate-500 mt-1">Out of 0 total records</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">New Joined (30d)</span>
+            <span class="p-2 rounded-lg bg-blue-50 text-blue-600"><i data-lucide="user-check" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpi-joined" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">0</p>
+          <p id="kpi-left-sub" class="text-xs text-slate-500 mt-1">0 left / expired</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pending Fees</span>
+            <span class="p-2 rounded-lg bg-rose-50 text-rose-600"><i data-lucide="indian-rupee" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpi-pending-amt" class="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-2">₹0</p>
+          <p id="kpi-pending-count" class="text-xs text-slate-500 mt-1">0 members due</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Today's Check-Ins</span>
+            <span class="p-2 rounded-lg bg-amber-50 text-amber-600"><i data-lucide="scan-line" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpi-today-att" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">0</p>
+          <p id="kpi-collected-sub" class="text-xs text-slate-500 mt-1">₹0 collected fees</p>
+        </div>
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Chart 1: New Joined vs Left -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">New Members Joined vs. Left</h2>
+              <p class="text-xs text-slate-500">Monthly member movement (last 6 months)</p>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="chart-movement"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: Pending Fees vs Collected Pie Chart -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Fee Status Breakdown</h2>
+              <p class="text-xs text-slate-500">Paid vs. Pending Due vs. Overdue (₹)</p>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="chart-fees"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 3: Plan Distribution Pie Chart -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Membership Plan Distribution</h2>
+              <p class="text-xs text-slate-500">Active &amp; pending members by plan</p>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="chart-plans"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 4: 7-Day Attendance Graph -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Daily Attendance (Last 7 Days)</h2>
+              <p class="text-xs text-slate-500">QR check-in footfall trend</p>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="chart-attendance"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REGISTER & MEMBERS -->
+    <section id="tab-members" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <!-- Registration Form -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm lg:sticky lg:top-24">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Register New Member</h2>
+              <p class="text-xs text-slate-500">Auto-assigns ID No. &amp; due date</p>
+            </div>
+            <span id="next-id-preview" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold tracking-wide">GYM-101</span>
+          </div>
+
+          <form id="register-form" class="space-y-3.5">
+            <div>
+              <label for="reg-name" class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+              <input id="reg-name" type="text" required placeholder="e.g. Rohan Verma" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="reg-phone" class="block text-xs font-semibold text-slate-700 mb-1">WhatsApp Phone *</label>
+                <input id="reg-phone" type="tel" required placeholder="9876543210" maxlength="10" pattern="[0-9]{10}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              </div>
+              <div>
+                <label for="reg-gender" class="block text-xs font-semibold text-slate-700 mb-1">Gender</label>
+                <select id="reg-gender" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="reg-plan" class="block text-xs font-semibold text-slate-700 mb-1">Membership Plan *</label>
+                <select id="reg-plan" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+                </select>
+              </div>
+              <div>
+                <label for="reg-fee" class="block text-xs font-semibold text-slate-700 mb-1">Fee Amount (₹) *</label>
+                <input id="reg-fee" type="number" min="0" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="reg-join" class="block text-xs font-semibold text-slate-700 mb-1">Join Date *</label>
+                <input id="reg-join" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              </div>
+              <div>
+                <label for="reg-fee-status" class="block text-xs font-semibold text-slate-700 mb-1">Payment Status</label>
+                <select id="reg-fee-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+                  <option value="Paid">Paid</option>
+                  <option value="Pending">Pending Due</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="reg-notes" class="block text-xs font-semibold text-slate-700 mb-1">Goal / Notes (Optional)</label>
+              <input id="reg-notes" type="text" placeholder="Weight loss, morning batch, etc." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition flex items-center justify-center gap-2">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span>Register &amp; Generate ID</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Member Directory Table -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Member Database</h2>
+              <p id="member-count-label" class="text-xs text-slate-500">Showing 0 members</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="member-search" type="search" placeholder="Search ID, name, phone..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 w-44 sm:w-56" />
+              <select id="member-filter-status" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white">
+                <option value="all">All Status</option>
+                <option value="Active">Active</option>
+                <option value="Left">Left / Inactive</option>
+              </select>
+              <select id="member-filter-fee" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white">
+                <option value="all">All Fees</option>
+                <option value="Paid">Paid</option>
+                <option value="Pending">Pending Due</option>
+                <option value="Overdue">Overdue</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                  <th class="py-2.5 pr-3 font-semibold">ID No.</th>
+                  <th class="py-2.5 pr-3 font-semibold">Member</th>
+                  <th class="py-2.5 pr-3 font-semibold">Plan</th>
+                  <th class="py-2.5 pr-3 font-semibold">Due Date</th>
+                  <th class="py-2.5 pr-3 font-semibold">Fee Status</th>
+                  <th class="py-2.5 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="members-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: QR ATTENDANCE -->
+    <section id="tab-attendance" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Left: Member Check-In Kiosk -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">
+              <i data-lucide="scan-line" class="w-3.5 h-3.5"></i> Member Self Check-In
+            </span>
+            <h2 class="text-xl font-bold text-slate-900 mt-2">Mark Your Attendance</h2>
+            <p class="text-xs sm:text-sm text-slate-500">Scan the gym QR code or type your Member ID No. below to check in.</p>
+          </div>
+
+          <form id="checkin-form" class="flex flex-col sm:flex-row gap-3">
+            <input id="checkin-id-input" type="text" required placeholder="Enter ID No. (e.g. GYM-101 or 101)" class="flex-1 px-4 py-3 rounded-xl border border-slate-300 text-base font-semibold uppercase tracking-wide focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <button type="submit" class="px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition whitespace-nowrap">
+              Mark Attendance
+            </button>
+          </form>
+
+          <!-- Quick test chips -->
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-slate-500 font-medium">Quick Test IDs:</span>
+            <button type="button" data-quick-id="GYM-101" class="quick-id-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">GYM-101</button>
+            <button type="button" data-quick-id="GYM-104" class="quick-id-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">GYM-104 (Due)</button>
+            <button type="button" data-quick-id="GYM-109" class="quick-id-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">GYM-109 (Left)</button>
+          </div>
+
+          <!-- Check-in Feedback Card -->
+          <div id="checkin-feedback" class="hidden rounded-xl p-4 border text-sm"></div>
+
+          <!-- Today's Attendance Log -->
+          <div class="pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Today's Check-In Log</h3>
+              <span id="today-checkin-count" class="text-xs font-semibold text-slate-500">0 check-ins</span>
+            </div>
+            <div class="max-h-64 overflow-y-auto divide-y divide-slate-100" id="today-attendance-list"></div>
+          </div>
+        </div>
+
+        <!-- Right: Printable Desk QR Code -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col items-center justify-between space-y-5">
+          <div id="qr-print-area" class="w-full max-w-sm text-center space-y-3 p-6 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50">
+            <p id="qr-gym-title" class="text-lg font-extrabold text-slate-900">IronPulse Fitness</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Scan to Mark Attendance</p>
+            <div id="qr-code-container" class="mx-auto w-48 h-48 bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-center"></div>
+            <p class="text-xs text-slate-600">Point your phone camera at this QR code, then type your <strong>Member ID No.</strong></p>
+            <p id="qr-url-label" class="text-[10px] text-slate-400 break-all"></p>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3 w-full">
+            <button type="button" id="btn-print-qr" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              <span>Print Desk QR Poster</span>
+            </button>
+            <button type="button" id="btn-download-qr" class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Download QR SVG</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FEES & WHATSAPP REMINDERS -->
+    <section id="tab-reminders" class="tab-panel hidden space-y-6">
+      <!-- Template Editor -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">WhatsApp Fees Due Reminder Template</h2>
+            <p class="text-xs text-slate-500">Variables: <code class="bg-slate-100 px-1 rounded">{name}</code>, <code class="bg-slate-100 px-1 rounded">{id}</code>, <code class="bg-slate-100 px-1 rounded">{plan}</code>, <code class="bg-slate-100 px-1 rounded">{amount}</code>, <code class="bg-slate-100 px-1 rounded">{due_date}</code>, <code class="bg-slate-100 px-1 rounded">{gym_name}</code></p>
+          </div>
+          <button type="button" id="btn-save-template" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Save Template</button>
+        </div>
+        <textarea id="wa-template-input" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"></textarea>
+      </div>
+
+      <!-- Due Members Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Pending &amp; Overdue Fees Queue</h2>
+            <p id="reminders-summary" class="text-xs text-slate-500">0 members requiring fee follow-up</p>
+          </div>
+          <select id="reminder-filter" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white">
+            <option value="due">Pending &amp; Overdue</option>
+            <option value="upcoming">Expiring in Next 7 Days</option>
+            <option value="all">All Active Members</option>
+          </select>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                <th class="py-2.5 pr-3 font-semibold">ID No.</th>
+                <th class="py-2.5 pr-3 font-semibold">Member &amp; Phone</th>
+                <th class="py-2.5 pr-3 font-semibold">Plan &amp; Amount</th>
+                <th class="py-2.5 pr-3 font-semibold">Due Date</th>
+                <th class="py-2.5 pr-3 font-semibold">Status</th>
+                <th class="py-2.5 text-right font-semibold">WhatsApp &amp; Payment</th>
+              </tr>
+            </thead>
+            <tbody id="reminders-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: DATA & SETTINGS -->
+    <section id="tab-settings" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Gym Configuration -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <h2 class="text-base font-bold text-slate-900">Gym &amp; QR Settings</h2>
+          <form id="settings-form" class="space-y-3.5">
+            <div>
+              <label for="set-gym-name" class="block text-xs font-semibold text-slate-700 mb-1">Gym Name</label>
+              <input id="set-gym-name" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="set-id-prefix" class="block text-xs font-semibold text-slate-700 mb-1">Member ID Prefix</label>
+                <input id="set-id-prefix" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm uppercase" />
+              </div>
+              <div>
+                <label for="set-capacity" class="block text-xs font-semibold text-slate-700 mb-1">Target Capacity</label>
+                <input id="set-capacity" type="number" min="10" max="1000" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label for="set-checkin-url" class="block text-xs font-semibold text-slate-700 mb-1">Check-In QR URL (Optional custom link)</label>
+              <input id="set-checkin-url" type="url" placeholder="Leave blank to use current page URL + #checkin" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <p class="text-[11px] text-slate-400 mt-1">If you host this page online, paste its URL here so the printed QR opens directly on members' phones.</p>
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">Save Settings</button>
+          </form>
+        </div>
+
+        <!-- Backup, CSV & Reset -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <h2 class="text-base font-bold text-slate-900">Database Backup &amp; Export</h2>
+          <p class="text-xs text-slate-500">All records are saved automatically in your browser's local storage. Export backups anytime.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button type="button" id="btn-export-csv" class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+              <span>Export Members CSV</span>
+            </button>
+            <button type="button" id="btn-export-json" class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Download JSON Backup</span>
+            </button>
+            <label class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span>Import JSON Backup</span>
+              <input id="input-import-json" type="file" accept=".json" class="hidden" />
+            </label>
+            <button type="button" id="btn-reset-demo" class="px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Load Demo Data</span>
+            </button>
+          </div>
+          <div class="pt-3 border-t border-slate-100">
+            <button type="button" id="btn-clear-all" class="px-4 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">
+              Clear All Members (Start Fresh)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Member ID Card / Confirmation -->
+  <div id="app-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-title" class="text-base font-bold text-slate-900">Notice</h3>
+        <button type="button" id="modal-close" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="text-sm text-slate-600"></div>
+      <div id="modal-actions" class="flex justify-end gap-2 pt-2"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'ironpulse_gym_db_v1';
+
+      const PLANS = [
+        { name: 'Monthly', months: 1, fee: 1200 },
+        { name: 'Quarterly', months: 3, fee: 3000 },
+        { name: 'Half-Yearly', months: 6, fee: 5500 },
+        { name: 'Annual', months: 12, fee: 9500 },
+        { name: 'PT + Gym', months: 1, fee: 4500 }
+      ];
+
+      function fmtDate(d) {
+        const dt = new Date(d);
+        if (isNaN(dt.getTime())) return '';
+        return dt.toISOString().slice(0, 10);
+      }
+
+      function addDays(dateStr, days) {
+        const dt = new Date(dateStr + 'T00:00:00');
+        dt.setDate(dt.getDate() + days);
+        return fmtDate(dt);
+      }
+
+      function addMonths(dateStr, months) {
+        const dt = new Date(dateStr + 'T00:00:00');
+        dt.setMonth(dt.getMonth() + months);
+        return fmtDate(dt);
+      }
+
+      function todayStr() {
+        return fmtDate(new Date());
+      }
+
+      function buildDemoData() {
+        const today = todayStr();
+        const sample = [
+          { id: 'GYM-101', name: 'Aarav Sharma', phone: '9811023456', gender: 'Male', plan: 'Quarterly', fee: 3000, joinDate: addDays(today, -45), dueDate: addDays(today, 45), feeStatus: 'Paid', status: 'Active', notes: 'Morning 7 AM batch' },
+          { id: 'GYM-102', name: 'Priya Nair', phone: '9811034567', gender: 'Female', plan: 'Annual', fee: 9500, joinDate: addDays(today, -120), dueDate: addDays(today, 245), feeStatus: 'Paid', status: 'Active', notes: 'Cardio & Strength' },
+          { id: 'GYM-103', name: 'Kabir Malhotra', phone: '9871145678', gender: 'Male', plan: 'Monthly', fee: 1200, joinDate: addDays(today, -12), dueDate: addDays(today, 18), feeStatus: 'Paid', status: 'Active', notes: 'Evening batch' },
+          { id: 'GYM-104', name: 'Rohan Verma', phone: '9899156789', gender: 'Male', plan: 'Monthly', fee: 1200, joinDate: addDays(today, -33), dueDate: addDays(today, -3), feeStatus: 'Overdue', status: 'Active', notes: 'Renewal due' },
+          { id: 'GYM-105', name: 'Sneha Gupta', phone: '9818267890', gender: 'Female', plan: 'Half-Yearly', fee: 5500, joinDate: addDays(today, -176), dueDate: addDays(today, 4), feeStatus: 'Pending', status: 'Active', notes: 'Upcoming renewal' },
+          { id: 'GYM-106', name: 'Vikram Singh', phone: '9810378901', gender: 'Male', plan: 'PT + Gym', fee: 4500, joinDate: addDays(today, -20), dueDate: addDays(today, 10), feeStatus: 'Paid', status: 'Active', notes: 'Trainer: Deepak' },
+          { id: 'GYM-107', name: 'Ananya Joshi', phone: '9910489012', gender: 'Female', plan: 'Quarterly', fee: 3000, joinDate: addDays(today, -95), dueDate: addDays(today, -5), feeStatus: 'Overdue', status: 'Active', notes: 'Follow up on WhatsApp' },
+          { id: 'GYM-108', name: 'Siddharth Rao', phone: '9811590123', gender: 'Male', plan: 'Monthly', fee: 1200, joinDate: addDays(today, -6), dueDate: addDays(today, 24), feeStatus: 'Paid', status: 'Active', notes: 'New member' },
+          { id: 'GYM-109', name: 'Meera Kapoor', phone: '9873601234', gender: 'Female', plan: 'Monthly', fee: 1200, joinDate: addDays(today, -75), dueDate: addDays(today, -15), feeStatus: 'Paid', status: 'Left', leftDate: addDays(today, -15), notes: 'Relocated' },
+          { id: 'GYM-110', name: 'Aditya Khanna', phone: '9811712345', gender: 'Male', plan: 'Half-Yearly', fee: 5500, joinDate: addDays(today, -15), dueDate: addDays(today, 165), feeStatus: 'Paid', status: 'Active', notes: 'Strength training' },
+          { id: 'GYM-111', name: 'Neha Bansal', phone: '9891823456', gender: 'Female', plan: 'Quarterly', fee: 3000, joinDate: addDays(today, -88), dueDate: addDays(today, 2), feeStatus: 'Pending', status: 'Active', notes: 'Due in 2 days' },
+          { id: 'GYM-112', name: 'Arjun Mehta', phone: '9810934567', gender: 'Male', plan: 'Annual', fee: 9500, joinDate: addDays(today, -4), dueDate: addDays(today, 361), feeStatus: 'Paid', status: 'Active', notes: 'Joined this week' },
+          { id: 'GYM-113', name: 'Karan Arora', phone: '9871045678', gender: 'Male', plan: 'Monthly', fee: 1200, joinDate: addDays(today, -100), dueDate: addDays(today, -10), feeStatus: 'Paid', status: 'Left', leftDate: addDays(today, -10), notes: 'Paused membership' },
+          { id: 'GYM-114', name: 'Pooja Sethi', phone: '9818156789', gender: 'Female', plan: 'PT + Gym', fee: 4500, joinDate: addDays(today, -32), dueDate: addDays(today, -2), feeStatus: 'Overdue', status: 'Active', notes: 'PT renewal pending' },
+          { id: 'GYM-115', name: 'Devansh Kulkarni', phone: '9911267890', gender: 'Male', plan: 'Quarterly', fee: 3000, joinDate: addDays(today, -18), dueDate: addDays(today, 72), feeStatus: 'Paid', status: 'Active', notes: '' },
+          { id: 'GYM-116', name: 'Ishita Roy', phone: '9810378999', gender: 'Female', plan: 'Monthly', fee: 1200, joinDate: addDays(today, -28), dueDate: addDays(today, 2), feeStatus: 'Pending', status: 'Active', notes: '' },
+          { id: 'GYM-117', name: 'Nikhil Chauhan', phone: '9899489000', gender: 'Male', plan: 'Monthly', fee: 1200, joinDate: addDays(today, -140), dueDate: addDays(today, -50), feeStatus: 'Paid', status: 'Left', leftDate: addDays(today, -45), notes: '' },
+          { id: 'GYM-118', name: 'Tanya Bhatia', phone: '9811590111', gender: 'Female', plan: 'Half-Yearly', fee: 5500, joinDate: addDays(today, -55), dueDate: addDays(today, 125), feeStatus: 'Paid', status: 'Active', notes: '' }
+        ];
+
+        const attendance = [];
+        const activeIds = ['GYM-101', 'GYM-102', 'GYM-103', 'GYM-104', 'GYM-106', 'GYM-108', 'GYM-110', 'GYM-112', 'GYM-115', 'GYM-118'];
+        for (let d = 6; d >= 0; d--) {
+          const day = addDays(today, -d);
+          const count = d === 0 ? 5 : 6 + ((6 - d) % 4);
+          for (let i = 0; i < count; i++) {
+            const mId = activeIds[(i + d) % activeIds.length];
+            const m = sample.find(x => x.id === mId);
+            attendance.push({
+              id: mId,
+              name: m.name,
+              date: day,
+              time: `${String(6 + (i % 12)).padStart(2, '0')}:${String((i * 13) % 60).padStart(2, '0')}`
+            });
+          }
+        }
+
+        return {
+          settings: {
+            gymName: 'IronPulse Fitness',
+            idPrefix: 'GYM',
+            capacity: 180,
+            checkinUrl: '',
+            waTemplate: 'Hi {name} ({id}), friendly reminder from {gym_name}: your {plan} membership fee of ₹{amount} is due on {due_date}. Please pay at the desk or via UPI to keep your access active!'
+          },
+          nextSeq: 119,
+          members: sample,
+          attendance: attendance
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.members)) return parsed;
+          }
+        } catch (e) {}
+        return buildDemoData();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      let state = loadState();
+      let charts = {};
+
+      // Elements
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+      const toastEl = document.getElementById('toast');
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.add('hidden'), 2800);
+      }
+
+      function switchTab(tabName) {
+        tabBtns.forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+        tabPanels.forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + tabName));
+        if (tabName === 'dashboard') renderCharts();
+        if (tabName === 'attendance') renderQRCode();
+      }
+
+      tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Modal helpers
+      const modal = document.getElementById('app-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const modalBody = document.getElementById('modal-body');
+      const modalActions = document.getElementById('modal-actions');
+
+      function openModal(title, bodyHtml, buttons) {
+        modalTitle.textContent = title;
+        modalBody.innerHTML = bodyHtml;
+        modalActions.innerHTML = '';
+        buttons.forEach(b => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = b.className || 'px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold';
+          btn.textContent = b.label;
+          btn.addEventListener('click', () => {
+            if (b.onClick) b.onClick();
+            if (b.close !== false) closeModal();
+          });
+          modalActions.appendChild(btn);
+        });
+        modal.classList.remove('hidden');
+      }
+
+      function closeModal() {
+        modal.classList.add('hidden');
+      }
+
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+
+      // Compute dynamic fee status based on dueDate
+      function effectiveFeeStatus(m) {
+        if (m.status === 'Left') return 'Paid';
+        if (m.feeStatus === 'Paid') {
+          if (m.dueDate < todayStr()) return 'Overdue';
+          return 'Paid';
+        }
+        return m.dueDate < todayStr() ? 'Overdue' : 'Pending';
+      }
+
+      function daysDiff(dateA, dateB) {
+        const a = new Date(dateA + 'T00:00:00');
+        const b = new Date(dateB + 'T00:00:00');
+        return Math.round((a - b) / 86400000);
+      }
+
+      function formatINR(n) {
+        return '₹' + Number(n || 0).toLocaleString('en-IN');
+      }
+
+      // Populate Plan Select
+      const regPlanEl = document.getElementById('reg-plan');
+      const regFeeEl = document.getElementById('reg-fee');
+      const regJoinEl = document.getElementById('reg-join');
+
+      function initFormDefaults() {
+        regPlanEl.innerHTML = PLANS.map(p => `<option value="${p.name}">${p.name} (${p.months} mo — ₹${p.fee})</option>`).join('');
+        regFeeEl.value = PLANS[0].fee;
+        regJoinEl.value = todayStr();
+        updateNextIdPreview();
+      }
+
+      regPlanEl.addEventListener('change', () => {
+        const found = PLANS.find(p => p.name === regPlanEl.value);
+        if (found) regFeeEl.value = found.fee;
+      });
+
+      function updateNextIdPreview() {
+        document.getElementById('next-id-preview').textContent = `${state.settings.idPrefix}-${state.nextSeq}`;
+      }
+
+      // Register Member
+      document.getElementById('register-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('reg-name').value.trim();
+        const phone = document.getElementById('reg-phone').value.trim();
+        const gender = document.getElementById('reg-gender').value;
+        const planName = regPlanEl.value;
+        const fee = Number(regFeeEl.value) || 0;
+        const joinDate = regJoinEl.value || todayStr();
+        const feeStatus = document.getElementById('reg-fee-status').value;
+        const notes = document.getElementById('reg-notes').value.trim();
+
+        const planObj = PLANS.find(p => p.name === planName) || PLANS[0];
+        const dueDate = addMonths(joinDate, planObj.months);
+        const id = `${state.settings.idPrefix}-${state.nextSeq}`;
+        state.nextSeq += 1;
+
+        const newMember = {
+          id,
+          name,
+          phone,
+          gender,
+          plan: planName,
+          fee,
+          joinDate,
+          dueDate,
+          feeStatus,
+          status: 'Active',
+          notes
+        };
+
+        state.members.unshift(newMember);
+        saveState();
+        e.target.reset();
+        regJoinEl.value = todayStr();
+        regFeeEl.value = PLANS[0].fee;
+        renderAll();
+
+        openModal(
+          'Member Registered!',
+          `<div class="space-y-3">
+            <div class="p-4 rounded-xl bg-slate-900 text-white text-center space-y-1">
+              <p class="text-xs uppercase tracking-wider text-slate-300">${state.settings.gymName}</p>
+              <p class="text-2xl font-extrabold">${newMember.id}</p>
+              <p class="text-sm font-semibold">${newMember.name}</p>
+              <p class="text-xs text-slate-300">${newMember.plan} • Valid till ${newMember.dueDate}</p>
+            </div>
+            <p class="text-xs text-slate-500">Share this ID No. with the member so they can scan the desk QR code and mark their daily attendance.</p>
+          </div>`,
+          [{ label: 'Done' }]
+        );
+      });
+
+      // Render KPIs
+      function renderKPIs() {
+        const today = todayStr();
+        const active = state.members.filter(m => m.status === 'Active');
+        const joined30 = state.members.filter(m => daysDiff(today, m.joinDate) <= 30 && daysDiff(today, m.joinDate) >= 0);
+        const leftMembers = state.members.filter(m => m.status === 'Left');
+        const dueMembers = active.filter(m => {
+          const eff = effectiveFeeStatus(m);
+          return eff === 'Pending' || eff === 'Overdue';
+        });
+        const pendingAmt = dueMembers.reduce((s, m) => s + Number(m.fee || 0), 0);
+        const paidAmt = state.members.filter(m => effectiveFeeStatus(m) === 'Paid').reduce((s, m) => s + Number(m.fee || 0), 0);
+        const todayAtt = state.attendance.filter(a => a.date === today);
+
+        document.getElementById('kpi-active').textContent = `${active.length} / ${state.settings.capacity}`;
+        document.getElementById('kpi-active-sub').textContent = `${state.members.length} total records in database`;
+        document.getElementById('kpi-joined').textContent = joined30.length;
+        document.getElementById('kpi-left-sub').textContent = `${leftMembers.length} left / inactive`;
+        document.getElementById('kpi-pending-amt').textContent = formatINR(pendingAmt);
+        document.getElementById('kpi-pending-count').textContent = `${dueMembers.length} members due`;
+        document.getElementById('kpi-today-att').textContent = todayAtt.length;
+        document.getElementById('kpi-collected-sub').textContent = `${formatINR(paidAmt)} collected`;
+        document.getElementById('nav-due-badge').textContent = dueMembers.length;
+        document.getElementById('header-gym-name').textContent = state.settings.gymName;
+        document.getElementById('qr-gym-title').textContent = state.settings.gymName;
+      }
+
+      // Render Members Table
+      const searchEl = document.getElementById('member-search');
+      const filterStatusEl = document.getElementById('member-filter-status');
+      const filterFeeEl = document.getElementById('member-filter-fee');
+
+      [searchEl, filterStatusEl, filterFeeEl].forEach(el => {
+        el.addEventListener('input', renderMembersTable);
+        el.addEventListener('change', renderMembersTable);
+      });
+
+      function renderMembersTable() {
+        const q = searchEl.value.trim().toLowerCase();
+        const st = filterStatusEl.value;
+        const fs = filterFeeEl.value;
+
+        const filtered = state.members.filter(m => {
+          const eff = effectiveFeeStatus(m);
+          if (st !== 'all' && m.status !== st) return false;
+          if (fs !== 'all' && eff !== fs) return false;
+          if (q && !(m.id.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) || m.phone.includes(q))) return false;
+          return true;
+        });
+
+        document.getElementById('member-count-label').textContent = `Showing ${filtered.length} of ${state.members.length} members`;
+        const tbody = document.getElementById('members-tbody');
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No matching members found.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(m => {
+          const eff = effectiveFeeStatus(m);
+          const feeBadge = eff === 'Paid'
+            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">Paid</span>'
+            : eff === 'Overdue'
+              ? '<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-xs font-semibold">Overdue</span>'
+              : '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold">Pending</span>';
+
+          const statusTag = m.status === 'Left'
+            ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-semibold">LEFT</span>'
+            : '';
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 pr-3 font-bold text-slate-900 whitespace-nowrap">${m.id}</td>
+              <td class="py-2.5 pr-3">
+                <div class="font-semibold text-slate-900">${m.name}${statusTag}</div>
+                <div class="text-xs text-slate-500">+91 ${m.phone}</div>
+              </td>
+              <td class="py-2.5 pr-3 whitespace-nowrap">
+                <div class="text-slate-800 font-medium">${m.plan}</div>
+                <div class="text-xs text-slate-500">${formatINR(m.fee)}</div>
+              </td>
+              <td class="py-2.5 pr-3 whitespace-nowrap text-xs text-slate-600">${m.dueDate}</td>
+              <td class="py-2.5 pr-3 whitespace-nowrap">${feeBadge}</td>
+              <td class="py-2.5 text-right whitespace-nowrap space-x-1">
+                ${eff !== 'Paid' && m.status === 'Active' ? `<button type="button" data-action="pay" data-id="${m.id}" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Mark Paid</button>` : ''}
+                ${m.status === 'Active'
+                  ? `<button type="button" data-action="leave" data-id="${m.id}" class="px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium">Mark Left</button>`
+                  : `<button type="button" data-action="rejoin" data-id="${m.id}" class="px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium">Rejoin</button>`
+                }
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('members-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+        const m = state.members.find(x => x.id === id);
+        if (!m) return;
+
+        if (action === 'pay') {
+          markMemberPaid(m);
+        } else if (action === 'leave') {
+          m.status = 'Left';
+          m.leftDate = todayStr();
+          saveState();
+          renderAll();
+          showToast(`${m.name} (${m.id}) marked as Left`);
+        } else if (action === 'rejoin') {
+          const planObj = PLANS.find(p => p.name === m.plan) || PLANS[0];
+          m.status = 'Active';
+          m.feeStatus = 'Paid';
+          m.dueDate = addMonths(todayStr(), planObj.months);
+          delete m.leftDate;
+          saveState();
+          renderAll();
+          showToast(`${m.name} (${m.id}) reactivated!`);
+        }
+      });
+
+      function markMemberPaid(m) {
+        const planObj = PLANS.find(p => p.name === m.plan) || PLANS[0];
+        const baseDate = m.dueDate > todayStr() ? m.dueDate : todayStr();
+        m.feeStatus = 'Paid';
+        m.dueDate = addMonths(baseDate, planObj.months);
+        saveState();
+        renderAll();
+        showToast(`Payment recorded for ${m.name}. Next due: ${m.dueDate}`);
+      }
+
+      // Attendance Check-In & QR Code
+      const checkinInput = document.getElementById('checkin-id-input');
+      const checkinFeedback = document.getElementById('checkin-feedback');
+
+      function handleCheckin(rawId) {
+        let query = rawId.trim().toUpperCase();
+        if (!query) return;
+        if (/^\d+$/.test(query)) {
+          query = `${state.settings.idPrefix}-${query}`;
+        }
+        const m = state.members.find(x => x.id.toUpperCase() === query);
+        checkinFeedback.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-amber-50', 'border-amber-200', 'text-amber-900', 'bg-rose-50', 'border-rose-200', 'text-rose-900');
+
+        if (!m) {
+          checkinFeedback.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+          checkinFeedback.innerHTML = `<strong>ID Not Found:</strong> No member registered with ID <strong>${query}</strong>.`;
+          return;
+        }
+
+        if (m.status === 'Left') {
+          checkinFeedback.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+          checkinFeedback.innerHTML = `<strong>Membership Inactive:</strong> ${m.name} (${m.id}) is marked as Left. Please renew at the desk.`;
+          return;
+        }
+
+        const today = todayStr();
+        const already = state.attendance.find(a => a.id === m.id && a.date === today);
+        const nowTime = new Date().toTimeString().slice(0, 5);
+
+        if (!already) {
+          state.attendance.unshift({ id: m.id, name: m.name, date: today, time: nowTime });
+          saveState();
+          renderKPIs();
+          renderTodayAttendance();
+        }
+
+        const eff = effectiveFeeStatus(m);
+        const daysLeft = daysDiff(m.dueDate, today);
+
+        if (eff === 'Overdue' || eff === 'Pending') {
+          checkinFeedback.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-900');
+          checkinFeedback.innerHTML = `<strong>Checked In (${already ? 'Already logged today' : nowTime}):</strong> Welcome, <strong>${m.name}</strong> (${m.id})!<br><span class="text-xs">Fee Reminder: ${formatINR(m.fee)} (${eff}) — Due ${m.dueDate}.</span>`;
+        } else {
+          checkinFeedback.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+          checkinFeedback.innerHTML = `<strong>Checked In (${already ? 'Already logged today' : nowTime}):</strong> Welcome, <strong>${m.name}</strong> (${m.id})!<br><span class="text-xs">${m.plan} Plan • ${daysLeft} days remaining (till ${m.dueDate}).</span>`;
+        }
+      }
+
+      document.getElementById('checkin-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleCheckin(checkinInput.value);
+        checkinInput.value = '';
+      });
+
+      document.querySelectorAll('.quick-id-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          checkinInput.value = btn.dataset.quickId;
+          handleCheckin(btn.dataset.quickId);
+        });
+      });
+
+      function renderTodayAttendance() {
+        const today = todayStr();
+        const list = state.attendance.filter(a => a.date === today);
+        document.getElementById('today-checkin-count').textContent = `${list.length} check-ins`;
+        const el = document.getElementById('today-attendance-list');
+        if (list.length === 0) {
+          el.innerHTML = `<p class="py-4 text-center text-xs text-slate-400">No check-ins yet today.</p>`;
+          return;
+        }
+        el.innerHTML = list.map(a => `
+          <div class="py-2 flex items-center justify-between text-xs sm:text-sm">
+            <div>
+              <span class="font-bold text-slate-900">${a.id}</span>
+              <span class="text-slate-700 ml-2">${a.name}</span>
+            </div>
+            <span class="text-slate-500 font-medium">${a.time}</span>
+          </div>
+        `).join('');
+      }
+
+      function getCheckinUrl() {
+        if (state.settings.checkinUrl && state.settings.checkinUrl.trim()) {
+          return state.settings.checkinUrl.trim();
+        }
+        const base = window.location.href.split('#')[0];
+        return (base.startsWith('http') ? base : 'https://ironpulse-gym.app/checkin') + '#checkin';
+      }
+
+      function renderQRCode() {
+        const container = document.getElementById('qr-code-container');
+        const url = getCheckinUrl();
+        document.getElementById('qr-url-label').textContent = url;
+        if (typeof qrcode === 'function') {
+          const qr = qrcode(0, 'M');
+          qr.addData(url);
+          qr.make();
+          container.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2 });
+          const svg = container.querySelector('svg');
+          if (svg) {
+            svg.setAttribute('class', 'w-full h-full');
+          }
+        }
+      }
+
+      document.getElementById('btn-print-qr').addEventListener('click', () => window.print());
+
+      document.getElementById('btn-download-qr').addEventListener('click', () => {
+        const svg = document.querySelector('#qr-code-container svg');
+        if (!svg) return;
+        const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'gym-attendance-qr.svg';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      // WhatsApp Reminders
+      const waTemplateEl = document.getElementById('wa-template-input');
+      const reminderFilterEl = document.getElementById('reminder-filter');
+
+      document.getElementById('btn-save-template').addEventListener('click', () => {
+        state.settings.waTemplate = waTemplateEl.value;
+        saveState();
+        showToast('WhatsApp template saved');
+      });
+
+      reminderFilterEl.addEventListener('change', renderRemindersTable);
+
+      function buildWhatsAppMessage(m) {
+        return (state.settings.waTemplate || '')
+          .replace(/\{name\}/g, m.name)
+          .replace(/\{id\}/g, m.id)
+          .replace(/\{plan\}/g, m.plan)
+          .replace(/\{amount\}/g, Number(m.fee || 0).toLocaleString('en-IN'))
+          .replace(/\{due_date\}/g, m.dueDate)
+          .replace(/\{gym_name\}/g, state.settings.gymName);
+      }
+
+      function renderRemindersTable() {
+        waTemplateEl.value = state.settings.waTemplate;
+        const today = todayStr();
+        const mode = reminderFilterEl.value;
+
+        const list = state.members.filter(m => {
+          if (m.status !== 'Active') return false;
+          const eff = effectiveFeeStatus(m);
+          const diff = daysDiff(m.dueDate, today);
+          if (mode === 'due') return eff === 'Pending' || eff === 'Overdue';
+          if (mode === 'upcoming') return diff >= 0 && diff <= 7;
+          return true;
+        });
+
+        document.getElementById('reminders-summary').textContent = `${list.length} members in this view`;
+        const tbody = document.getElementById('reminders-tbody');
+
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No members in this queue.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = list.map(m => {
+          const eff = effectiveFeeStatus(m);
+          const badge = eff === 'Overdue'
+            ? '<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-xs font-semibold">Overdue</span>'
+            : eff === 'Pending'
+              ? '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold">Pending</span>'
+              : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">Paid</span>';
+
+          const msg = buildWhatsAppMessage(m);
+          const waHref = `https://wa.me/91${m.phone}?text=${encodeURIComponent(msg)}`;
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 pr-3 font-bold text-slate-900 whitespace-nowrap">${m.id}</td>
+              <td class="py-2.5 pr-3">
+                <div class="font-semibold text-slate-900">${m.name}</div>
+                <div class="text-xs text-slate-500">+91 ${m.phone}</div>
+              </td>
+              <td class="py-2.5 pr-3 whitespace-nowrap">
+                <div class="font-medium text-slate-800">${m.plan}</div>
+                <div class="text-xs font-bold text-slate-900">${formatINR(m.fee)}</div>
+              </td>
+              <td class="py-2.5 pr-3 whitespace-nowrap text-xs text-slate-600">${m.dueDate}</td>
+              <td class="py-2.5 pr-3 whitespace-nowrap">${badge}</td>
+              <td class="py-2.5 text-right whitespace-nowrap space-x-1.5">
+                <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                  <span>Send WhatsApp</span>
+                </a>
+                <button type="button" data-wa-copy="${m.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium">Copy</button>
+                <button type="button" data-wa-pay="${m.id}" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Mark Paid</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('reminders-tbody').addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('button[data-wa-copy]');
+        const payBtn = e.target.closest('button[data-wa-pay]');
+        if (copyBtn) {
+          const m = state.members.find(x => x.id === copyBtn.dataset.waCopy);
+          if (!m) return;
+          const text = buildWhatsAppMessage(m);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showToast('Reminder copied to clipboard')).catch(() => fallbackCopy(text));
+          } else {
+            fallbackCopy(text);
+          }
+        }
+        if (payBtn) {
+          const m = state.members.find(x => x.id === payBtn.dataset.waPay);
+          if (m) markMemberPaid(m);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast('Reminder copied to clipboard'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      // Charts (Chart.js)
+      function renderCharts() {
+        if (typeof Chart === 'undefined') return;
+        const today = todayStr();
+
+        // 1. Last 6 months New Joined vs Left
+        const months = [];
+        const joinedCounts = [];
+        const leftCounts = [];
+        const baseDt = new Date();
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date(baseDt.getFullYear(), baseDt.getMonth() - i, 1);
+          const ym = d.toISOString().slice(0, 7);
+          const label = d.toLocaleString('en-IN', { month: 'short', year: '2-digit' });
+          months.push(label);
+          joinedCounts.push(state.members.filter(m => m.joinDate && m.joinDate.startsWith(ym)).length);
+          leftCounts.push(state.members.filter(m => m.leftDate && m.leftDate.startsWith(ym)).length);
+        }
+
+        if (charts.movement) charts.movement.destroy();
+        charts.movement = new Chart(document.getElementById('chart-movement'), {
+          type: 'bar',
+          data: {
+            labels: months,
+            datasets: [
+              { label: 'New Joined', data: joinedCounts, backgroundColor: '#0f172a', borderRadius: 6 },
+              { label: 'Members Left', data: leftCounts, backgroundColor: '#f43f5e', borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+          }
+        });
+
+        // 2. Fees Status Pie/Doughnut
+        let paidSum = 0, pendingSum = 0, overdueSum = 0;
+        state.members.forEach(m => {
+          const eff = effectiveFeeStatus(m);
+          const amt = Number(m.fee || 0);
+          if (eff === 'Paid') paidSum += amt;
+          else if (eff === 'Pending') pendingSum += amt;
+          else overdueSum += amt;
+        });
+
+        if (charts.fees) charts.fees.destroy();
+        charts.fees = new Chart(document.getElementById('chart-fees'), {
+          type: 'doughnut',
+          data: {
+            labels: ['Paid (₹)', 'Pending Due (₹)', 'Overdue (₹)'],
+            datasets: [{
+              data: [paidSum, pendingSum, overdueSum],
+              backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+
+        // 3. Plan Distribution Pie
+        const planCounts = PLANS.map(p => state.members.filter(m => m.status === 'Active' && m.plan === p.name).length);
+        if (charts.plans) charts.plans.destroy();
+        charts.plans = new Chart(document.getElementById('chart-plans'), {
+          type: 'pie',
+          data: {
+            labels: PLANS.map(p => p.name),
+            datasets: [{
+              data: planCounts,
+              backgroundColor: ['#0f172a', '#3b82f6', '#8b5cf6', '#10b981', '#f59e0b'],
+              borderWidth: 1,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+
+        // 4. 7-Day Attendance
+        const attLabels = [];
+        const attCounts = [];
+        for (let i = 6; i >= 0; i--) {
+          const day = addDays(today, -i);
+          attLabels.push(day.slice(5));
+          attCounts.push(state.attendance.filter(a => a.date === day).length);
+        }
+        if (charts.attendance) charts.attendance.destroy();
+        charts.attendance = new Chart(document.getElementById('chart-attendance'), {
+          type: 'bar',
+          data: {
+            labels: attLabels,
+            datasets: [{
+              label: 'Check-Ins',
+              data: attCounts,
+              backgroundColor: '#3b82f6',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+          }
+        });
+      }
+
+      // Settings & Backup
+      function renderSettingsForm() {
+        document.getElementById('set-gym-name').value = state.settings.gymName;
+        document.getElementById('set-id-prefix').value = state.settings.idPrefix;
+        document.getElementById('set-capacity').value = state.settings.capacity;
+        document.getElementById('set-checkin-url').value = state.settings.checkinUrl || '';
+      }
+
+      document.getElementById('settings-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.settings.gymName = document.getElementById('set-gym-name').value.trim() || 'IronPulse Fitness';
+        state.settings.idPrefix = (document.getElementById('set-id-prefix').value.trim() || 'GYM').toUpperCase();
+        state.settings.capacity = Number(document.getElementById('set-capacity').value) || 180;
+        state.settings.checkinUrl = document.getElementById('set-checkin-url').value.trim();
+        saveState();
+        renderAll();
+        showToast('Settings saved');
+      });
+
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        const headers = ['ID', 'Name', 'Phone', 'Gender', 'Plan', 'Fee', 'JoinDate', 'DueDate', 'FeeStatus', 'Status', 'Notes'];
+        const rows = state.members.map(m => headers.map(h => {
+          const key = h.charAt(0).toLowerCase() + h.slice(1);
+          const val = String(m[key] ?? '').replace(/"/g, '""');
+          return `"${val}"`;
+        }).join(','));
+        const csv = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `gym-members-${todayStr()}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `gym-backup-${todayStr()}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (parsed && Array.isArray(parsed.members)) {
+              state = parsed;
+              saveState();
+              renderAll();
+              showToast('Backup imported successfully');
+            } else {
+              showToast('Invalid backup file format');
+            }
+          } catch (err) {
+            showToast('Could not read JSON file');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        openModal(
+          'Load Demo Data?',
+          'This will replace current records with sample gym members and attendance logs.',
+          [
+            { label: 'Cancel', className: 'px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700' },
+            {
+              label: 'Load Demo',
+              onClick: () => {
+                state = buildDemoData();
+                saveState();
+                renderAll();
+                showToast('Demo data loaded');
+              }
+            }
+          ]
+        );
+      });
+
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        openModal(
+          'Clear All Member Data?',
+          'This will remove all members and attendance logs so you can start fresh for your gym.',
+          [
+            { label: 'Cancel', className: 'px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700' },
+            {
+              label: 'Clear Everything',
+              className: 'px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold',
+              onClick: () => {
+                state.members = [];
+                state.attendance = [];
+                state.nextSeq = 101;
+                saveState();
+                renderAll();
+                showToast('All member records cleared');
+              }
+            }
+          ]
+        );
+      });
+
+      function renderAll() {
+        updateNextIdPreview();
+        renderKPIs();
+        renderMembersTable();
+        renderTodayAttendance();
+        renderRemindersTable();
+        renderSettingsForm();
+        renderQRCode();
+        renderCharts();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // Init
+      initFormDefaults();
+      renderAll();
+
+      // Open check-in tab automatically if URL hash is #checkin
+      if (window.location.hash === '#checkin') {
+        switchTab('attendance');
+      }
+    })();
+  </script>
+</body>
+</html>
